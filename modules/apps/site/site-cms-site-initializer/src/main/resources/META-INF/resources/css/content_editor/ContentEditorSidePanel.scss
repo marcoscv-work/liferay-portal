@@ -21,6 +21,12 @@
 	margin-right: var(--sidebar-bar-width);
 	transition: margin-right 0.5s ease;
 
+	.lfr-ck .ck.ck-editor__main > .ck-editor__editable.ck-focused {
+		background-color: $input-focus-bg;
+		border-color: $input-focus-border-color;
+		box-shadow: $input-focus-box-shadow;
+	}
+
 	@include media-breakpoint-up(lg) {
 		#content {
 			padding-right: calc(
