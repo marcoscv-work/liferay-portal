@@ -15,3 +15,9 @@
 	font-size: 24px;
 	font-weight: 600;
 }
+
+.cms-control-menu .control-menu-nav-link:focus,
+.cms-control-menu .control-menu-nav-link:hover {
+	background-color: var(--gray-200);
+	color: var(--gray-800);
+}
