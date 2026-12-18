@@ -8,6 +8,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 
 type NavigableItem = {
 	description?: string;
+	external?: boolean;
 	icon: string;
 	key: string;
 	onClick: () => void;

@@ -38,6 +38,10 @@ type OmniSearchSection = {
 };
 
 export default function OmniSearch({resultsURL}: {resultsURL: string}) {
+	const [asyncOmniSearchSections, setAsyncOmniSearchSections] = useState<
+		OmniSearchSection[]
+	>([]);
+	const [asyncLoading, setAsyncLoading] = useState<boolean>(false);
 	const [loading, setLoading] = useState<boolean>(false);
 	const [omniSearchSections, setOmniSearchSections] = useState<
 		OmniSearchSection[] | null
@@ -79,29 +83,45 @@ export default function OmniSearch({resultsURL}: {resultsURL: string}) {
 			];
 		}
 
-		return omniSearchSections.map((section) => ({
-			icon: section.icon,
-			items: section.omniSearchResults.map((result, index) => ({
-				description: result.description,
-				icon: result.icon,
-				key: `${section.title}-${index}-${result.title}`,
-				onClick: () => {
-					const trimmedQuery = query.trim();
+		return [...omniSearchSections, ...asyncOmniSearchSections].map(
+			(section) => ({
+				icon: section.icon,
+				items: section.omniSearchResults.map((result, index) => {
+					const external = isExternalURL(result.url);
 
-					if (trimmedQuery) {
-						setRecentSearches(saveRecentSearch(trimmedQuery));
-					}
+					return {
+						description: result.description,
+						external,
+						icon: result.icon,
+						key: `${section.title}-${index}-${result.title}`,
+						onClick: () => {
+							const trimmedQuery = query.trim();
 
-					if (result.url) {
-						navigate(result.url);
-					}
-				},
-				title: result.title,
-			})),
-			key: section.title,
-			label: section.title,
-		}));
-	}, [omniSearchSections, query, recentSearches]);
+							if (trimmedQuery) {
+								setRecentSearches(
+									saveRecentSearch(trimmedQuery)
+								);
+							}
+
+							if (!result.url) {
+								return;
+							}
+
+							if (external) {
+								window.open(result.url, '_blank', 'noopener');
+							}
+							else {
+								navigate(result.url);
+							}
+						},
+						title: result.title,
+					};
+				}),
+				key: section.title,
+				label: section.title,
+			})
+		);
+	}, [asyncOmniSearchSections, omniSearchSections, query, recentSearches]);
 
 	const {activeIndex, onDeleteKeyDown, onInputKeyDown, sectionOffsets} =
 		useKeyboardNavigation(sections, () => setVisible(true), inputRef);
@@ -139,29 +159,44 @@ export default function OmniSearch({resultsURL}: {resultsURL: string}) {
 
 		const trimmedQuery = query.trim();
 
+		setAsyncOmniSearchSections([]);
+
 		if (!trimmedQuery) {
+			setAsyncLoading(false);
 			setLoading(false);
 			setOmniSearchSections(null);
 
 			return;
 		}
 
+		setAsyncLoading(true);
 		setLoading(true);
 
 		const controller = new AbortController();
 
+		const fetchSections = async (secondary: boolean) => {
+			const response = await fetch(
+				`${resultsURL}&async=${secondary}&keywords=${encodeURIComponent(
+					trimmedQuery
+				)}&redirect=${encodeURIComponent(window.location.href)}`,
+				{cache: 'no-store', signal: controller.signal}
+			);
+
+			return ((await response.json()) ?? []) as OmniSearchSection[];
+		};
+
 		const timeoutId = setTimeout(async () => {
+
+			// Secondary sources, such as other sites, never delay the portal's
+			// own results and are appended whenever they arrive
+
+			fetchSections(true)
+				.then(setAsyncOmniSearchSections)
+				.catch(() => {})
+				.finally(() => setAsyncLoading(false));
+
 			try {
-				const response = await fetch(
-					`${resultsURL}&keywords=${encodeURIComponent(
-						trimmedQuery
-					)}&redirect=${encodeURIComponent(window.location.href)}`,
-					{cache: 'no-store', signal: controller.signal}
-				);
-
-				const data = await response.json();
-
-				setOmniSearchSections(data ?? []);
+				setOmniSearchSections(await fetchSections(false));
 			}
 			catch (error) {
 				if ((error as Error).name !== 'AbortError') {
@@ -290,7 +325,8 @@ export default function OmniSearch({resultsURL}: {resultsURL: string}) {
 							);
 						})}
 
-						{!loading &&
+						{!asyncLoading &&
+							!loading &&
 							omniSearchSections !== null &&
 							!sections.length && (
 								<div className="c-my-4 text-center text-secondary">
@@ -317,4 +353,19 @@ function getOpenOmniSearchTooltipMarkup() {
 		`<kbd class="c-kbd">K</kbd>` +
 		`</kbd>`
 	);
+}
+
+function isExternalURL(url: string) {
+	if (!url) {
+		return false;
+	}
+
+	try {
+		return (
+			new URL(url, window.location.href).origin !== window.location.origin
+		);
+	}
+	catch {
+		return false;
+	}
 }

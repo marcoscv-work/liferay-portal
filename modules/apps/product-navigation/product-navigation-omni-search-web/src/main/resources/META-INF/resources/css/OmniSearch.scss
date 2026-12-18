@@ -38,6 +38,11 @@ html#{$cadmin-selector} .cadmin.omni-search-modal {
 			background-color: var(--cadmin-gray-100);
 		}
 
+		.omni-search-result-external {
+			flex-shrink: 0;
+			margin-left: auto;
+		}
+
 		.omni-search-result-source {
 			font-size: 0.8125rem;
 			overflow: hidden;
