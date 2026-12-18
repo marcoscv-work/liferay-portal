@@ -22,6 +22,7 @@ export default function OmniSearchResultRow({
 	id: string;
 	item: {
 		description?: string;
+		external?: boolean;
 		icon: string;
 		title: string;
 	};
@@ -29,7 +30,7 @@ export default function OmniSearchResultRow({
 	onDelete?: () => void;
 	onDeleteKeyDown?: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
 }) {
-	const {description, icon, title} = item;
+	const {description, external, icon, title} = item;
 
 	return (
 		<li className="omni-search-result-item" role="none">
@@ -62,6 +63,19 @@ export default function OmniSearchResultRow({
 						</span>
 					)}
 				</span>
+
+				{external && (
+					<>
+						<ClayIcon
+							className="omni-search-result-external text-secondary"
+							symbol="shortcut"
+						/>
+
+						<span className="sr-only">
+							{Liferay.Language.get('opens-new-window')}
+						</span>
+					</>
+				)}
 			</button>
 
 			{onDelete && (

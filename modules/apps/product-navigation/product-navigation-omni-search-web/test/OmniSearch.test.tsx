@@ -107,10 +107,16 @@ jest.mock('frontend-js-web', () => ({
 	navigate: jest.fn(),
 }));
 
-const mockFetchResponse = (response = RESULTS_RESPONSE) => {
-	(fetch as jest.Mock).mockImplementation(() =>
+const mockFetchResponse = (
+	response: object[] = RESULTS_RESPONSE,
+	asyncResponse: object[] = []
+) => {
+	(fetch as jest.Mock).mockImplementation((url: string) =>
 		Promise.resolve({
-			json: () => Promise.resolve(response),
+			json: () =>
+				Promise.resolve(
+					url.includes('async=true') ? asyncResponse : response
+				),
 		})
 	);
 };
@@ -223,6 +229,84 @@ describe('OmniSearch', () => {
 		await userEvent.click(await screen.findByText('Welcome Article'));
 
 		expect(navigate).toHaveBeenCalledWith('/edit/welcome-article');
+	});
+
+	it('opens a result from another site in a new tab', async () => {
+		const windowOpen = jest
+			.spyOn(window, 'open')
+			.mockImplementation(() => null);
+
+		mockFetchResponse(RESULTS_RESPONSE, [
+			{
+				icon: 'marketplace',
+				omniSearchResults: [
+					{
+						description: 'One Liferay › Marketplace',
+						icon: 'marketplace',
+						title: 'AI Hub',
+						type: 'ENTRY',
+						url: 'https://one.liferay.com/p/ai-hub',
+					},
+				],
+				title: 'One Liferay (1)',
+				type: 'SECTION',
+			},
+		]);
+
+		await searchFor('ai hub');
+
+		expect(await screen.findByText('Welcome Article')).toBeInTheDocument();
+		expect(await screen.findByText('opens-new-window')).toBeInTheDocument();
+
+		await userEvent.click(screen.getByText('AI Hub'));
+
+		expect(windowOpen).toHaveBeenCalledWith(
+			'https://one.liferay.com/p/ai-hub',
+			'_blank',
+			'noopener'
+		);
+		expect(navigate).not.toHaveBeenCalled();
+
+		windowOpen.mockRestore();
+	});
+
+	it('shows the portal results without waiting for secondary sources', async () => {
+		(fetch as jest.Mock).mockImplementation((url: string) =>
+			url.includes('async=true')
+				? new Promise(() => {})
+				: Promise.resolve({
+						json: () => Promise.resolve(RESULTS_RESPONSE),
+					})
+		);
+
+		await searchFor('welcome');
+
+		expect(await screen.findByText('Welcome Article')).toBeInTheDocument();
+		expect(fetch).toHaveBeenCalledWith(
+			expect.stringContaining('async=true'),
+			expect.anything()
+		);
+	});
+
+	it('waits for secondary sources before saying there are no results', async () => {
+		(fetch as jest.Mock).mockImplementation((url: string) =>
+			url.includes('async=true')
+				? new Promise(() => {})
+				: Promise.resolve({json: () => Promise.resolve([])})
+		);
+
+		await searchFor('xyznotfound');
+
+		await waitFor(() =>
+			expect(fetch).toHaveBeenCalledWith(
+				expect.stringContaining('async=false'),
+				expect.anything()
+			)
+		);
+
+		expect(
+			screen.queryByText('there-are-no-results')
+		).not.toBeInTheDocument();
 	});
 
 	it('shows the no-results message when the search returns empty', async () => {
