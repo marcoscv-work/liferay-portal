@@ -29,6 +29,8 @@ import com.liferay.product.navigation.omni.search.web.internal.constants.Product
 import jakarta.portlet.ResourceRequest;
 import jakarta.portlet.ResourceResponse;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -55,15 +57,15 @@ public class OmniSearchResultsMVCResourceCommand
 
 	@Activate
 	protected void activate(BundleContext bundleContext) {
-		_serviceTrackerList = ServiceTrackerListFactory.open(
-			bundleContext, OmniSearchResultProvider.class,
-			Collections.reverseOrder(
-				new PropertyServiceReferenceComparator<>(
-					"omni.search.result.provider.order")));
+		_asyncServiceTrackerList = _openServiceTrackerList(
+			bundleContext, _ASYNC_FILTER_STRING);
+		_serviceTrackerList = _openServiceTrackerList(
+			bundleContext, "(!" + _ASYNC_FILTER_STRING + ")");
 	}
 
 	@Deactivate
 	protected void deactivate() {
+		_asyncServiceTrackerList.close();
 		_serviceTrackerList.close();
 	}
 
@@ -78,10 +80,11 @@ public class OmniSearchResultsMVCResourceCommand
 		LiferayPortletRequest liferayPortletRequest =
 			_portal.getLiferayPortletRequest(resourceRequest);
 
-		String keywords = ParamUtil.getString(
+		HttpServletRequest httpServletRequest =
 			_portal.getOriginalServletRequest(
-				_portal.getHttpServletRequest(liferayPortletRequest)),
-			"keywords");
+				_portal.getHttpServletRequest(liferayPortletRequest));
+
+		String keywords = ParamUtil.getString(httpServletRequest, "keywords");
 
 		if (!themeDisplay.isSignedIn() || Validator.isBlank(keywords)) {
 			JSONPortletResponseUtil.writeJSON(
@@ -96,8 +99,15 @@ public class OmniSearchResultsMVCResourceCommand
 		LiferayPortletResponse liferayPortletResponse =
 			_portal.getLiferayPortletResponse(resourceResponse);
 
+		ServiceTrackerList<OmniSearchResultProvider> serviceTrackerList =
+			_serviceTrackerList;
+
+		if (ParamUtil.getBoolean(httpServletRequest, "async")) {
+			serviceTrackerList = _asyncServiceTrackerList;
+		}
+
 		for (OmniSearchResultProvider omniSearchResultProvider :
-				_serviceTrackerList) {
+				serviceTrackerList) {
 
 			try {
 				omniSearchResults.addAll(
@@ -114,6 +124,17 @@ public class OmniSearchResultsMVCResourceCommand
 
 		JSONPortletResponseUtil.writeJSON(
 			resourceRequest, resourceResponse, _toJSONArray(omniSearchResults));
+	}
+
+	private ServiceTrackerList<OmniSearchResultProvider>
+		_openServiceTrackerList(
+			BundleContext bundleContext, String filterString) {
+
+		return ServiceTrackerListFactory.open(
+			bundleContext, OmniSearchResultProvider.class, filterString,
+			Collections.reverseOrder(
+				new PropertyServiceReferenceComparator<>(
+					"omni.search.result.provider.order")));
 	}
 
 	private JSONArray _toJSONArray(List<OmniSearchResult> omniSearchResults)
@@ -137,8 +158,14 @@ public class OmniSearchResultsMVCResourceCommand
 			));
 	}
 
+	private static final String _ASYNC_FILTER_STRING =
+		"(omni.search.result.provider.async=true)";
+
 	private static final Log _log = LogFactoryUtil.getLog(
 		OmniSearchResultsMVCResourceCommand.class);
+
+	private ServiceTrackerList<OmniSearchResultProvider>
+		_asyncServiceTrackerList;
 
 	@Reference
 	private Portal _portal;
