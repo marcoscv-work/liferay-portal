@@ -10,6 +10,8 @@ import classNames from 'classnames';
 import {sub} from 'frontend-js-web';
 import React from 'react';
 
+import OmniSearchIcon from './OmniSearchIcon';
+
 export default function OmniSearchResultRow({
 	active,
 	id,
@@ -49,7 +51,7 @@ export default function OmniSearchResultRow({
 					className="omni-search-result-sticker"
 					displayType="secondary"
 				>
-					<ClayIcon symbol={icon} />
+					<OmniSearchIcon icon={icon} />
 				</ClaySticker>
 
 				<span className="omni-search-result-text">
