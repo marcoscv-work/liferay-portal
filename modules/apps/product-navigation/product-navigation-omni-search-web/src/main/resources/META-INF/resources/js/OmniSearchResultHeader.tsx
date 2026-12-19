@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
-import ClayIcon from '@clayui/icon';
 import React from 'react';
+
+import OmniSearchIcon from './OmniSearchIcon';
 
 export default function OmniSearchResultHeader({
 	icon,
@@ -15,7 +16,7 @@ export default function OmniSearchResultHeader({
 }) {
 	return (
 		<div className="omni-search-section-header text-secondary">
-			<ClayIcon className="c-mr-2" symbol={icon} />
+			<OmniSearchIcon className="c-mr-2" icon={icon} />
 
 			<span className="text-uppercase">{label}</span>
 		</div>

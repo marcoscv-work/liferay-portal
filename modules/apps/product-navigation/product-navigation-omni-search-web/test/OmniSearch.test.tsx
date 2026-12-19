@@ -270,6 +270,43 @@ describe('OmniSearch', () => {
 		windowOpen.mockRestore();
 	});
 
+	it('shows image icons as masks so they take the text color', async () => {
+		const icon =
+			'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>';
+
+		mockFetchResponse(RESULTS_RESPONSE, [
+			{
+				icon,
+				omniSearchResults: [
+					{
+						description: 'GitHub',
+						icon,
+						title: 'liferay/liferay-portal',
+						type: 'ENTRY',
+						url: 'https://github.com/liferay/liferay-portal',
+					},
+				],
+				title: 'GitHub Liferay (1)',
+				type: 'SECTION',
+			},
+		]);
+
+		await searchFor('portal');
+
+		expect(
+			await screen.findByText('liferay/liferay-portal')
+		).toBeInTheDocument();
+
+		const imageIcons = document.querySelectorAll<HTMLElement>(
+			'.omni-search-image-icon'
+		);
+
+		expect(imageIcons).toHaveLength(2);
+		expect(imageIcons[0].getAttribute('aria-hidden')).toBe('true');
+		expect(imageIcons[0].style.maskImage).toContain('%22');
+		expect(document.querySelector('.omni-search-modal img')).toBeNull();
+	});
+
 	it('shows the portal results without waiting for secondary sources', async () => {
 		(fetch as jest.Mock).mockImplementation((url: string) =>
 			url.includes('async=true')
