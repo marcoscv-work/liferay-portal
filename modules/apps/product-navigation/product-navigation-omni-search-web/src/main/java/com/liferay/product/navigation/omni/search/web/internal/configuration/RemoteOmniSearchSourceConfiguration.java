@@ -44,6 +44,12 @@ public interface RemoteOmniSearchSourceConfiguration {
 	@Meta.AD(name = "name")
 	public String name();
 
+	@Meta.AD(
+		deflt = "0", description = "omni-search-remote-source-priority-help",
+		name = "priority", required = false
+	)
+	public int priority();
+
 	@ExtendedAttributeDefinition(requiredInput = true)
 	@Meta.AD(description = "search-url-help", name = "search-url")
 	public String searchURL();

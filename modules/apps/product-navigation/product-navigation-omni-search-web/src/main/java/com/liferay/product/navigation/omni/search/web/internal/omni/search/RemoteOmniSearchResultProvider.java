@@ -113,7 +113,12 @@ public class RemoteOmniSearchResultProvider
 		}
 
 		remoteOmniSearchSourceConfigurations.sort(
-			Comparator.comparing(RemoteOmniSearchSourceConfiguration::name));
+			Comparator.comparingInt(
+				RemoteOmniSearchSourceConfiguration::priority
+			).reversed(
+			).thenComparing(
+				RemoteOmniSearchSourceConfiguration::name
+			));
 
 		ExecutorService executorService =
 			_portalExecutorManager.getPortalExecutor(
