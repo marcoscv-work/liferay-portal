@@ -23,6 +23,8 @@ import java.io.IOException;
 
 import java.net.HttpURLConnection;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -209,6 +211,41 @@ public class RemoteOmniSearchResultProviderTest {
 
 			Assert.assertEquals(icon[1], omniSearchResult.getIcon());
 		}
+	}
+
+	@Test
+	public void testGetOmniSearchResultsWhenPriorityIsSet() throws Exception {
+		Object[][] sources = {{"Alpha", 0}, {"Beta", 10}, {"Gamma", 10}};
+
+		for (Object[] source : sources) {
+			_remoteOmniSearchResultProvider.updated(
+				(String)source[0],
+				HashMapDictionaryBuilder.<String, Object>put(
+					"companyId", _COMPANY_ID
+				).put(
+					"name", source[0]
+				).put(
+					"priority", source[1]
+				).put(
+					"searchURL", "https://example.com/search?q={keywords}"
+				).put(
+					"urlTemplate", "https://example.com/{id}"
+				).build());
+		}
+
+		_setUpHttp("{\"items\": [{\"id\": 1, \"name\": \"Result\"}]}");
+
+		List<String> titles = new ArrayList<>();
+
+		for (OmniSearchResult omniSearchResult :
+				_remoteOmniSearchResultProvider.getOmniSearchResults(
+					"ai hub", null, null, _themeDisplay)) {
+
+			titles.add(omniSearchResult.getTitle());
+		}
+
+		Assert.assertEquals(
+			Arrays.asList("Beta (1)", "Gamma (1)", "Alpha (1)"), titles);
 	}
 
 	@Test
